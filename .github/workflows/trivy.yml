@@ -1,0 +1,56 @@
+name: DevSecOps - Trivy SCA Dependency Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  trivy-sca:
+    name: Trivy SCA Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Run Trivy Vulnerability Scanner in FS mode
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: json
+          output: trivy-results.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Display CVEs and export SARIF
+        if: ${{ always() && hashFiles('trivy-results.json') != '' }}
+        run: |
+          trivy convert --format table trivy-results.json
+          trivy convert --format sarif --output trivy-results.sarif trivy-results.json
+
+      - name: Upload Trivy SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        if: ${{ always() && hashFiles('trivy-results.sarif') != '' }}
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-sca
+
+      - name: Preserve Trivy reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && hashFiles('trivy-results.json') != '' }}
+        with:
+          name: trivy-results
+          path: |
+            trivy-results.json
+            trivy-results.sarif
