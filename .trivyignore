@@ -1,0 +1,8 @@
+# TP SCA : exemple de gouvernance, sans effet sur les 7 CVEs detectees.
+# CVE-2021-33503 : ReDoS du parseur d'URL urllib3.
+# Justification : non applicable aux versions retenues ; correction des 1.26.5.
+# Le TP utilisait deja 1.26.5 ; la version corrigee retenue est 2.8.0.
+# Ce n'est pas une preuve d'inatteignabilite et aucune revue AppSec n'est revendiquee.
+# Responsable de la revue pedagogique : etudiant ; validation Security Champion a obtenir.
+# Expiration effective interpretee par Trivy : 2026-12-31.
+CVE-2021-33503 exp:2026-12-31

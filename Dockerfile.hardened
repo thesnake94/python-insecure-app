@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+
+# Builder jetable : installation des dependances, aucun outil copie hors du venv.
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv
+WORKDIR /app
+# Meme chemin d'interpreteur que Distroless : evite un lien /usr/local/bin absent.
+RUN ln -s /usr/local/bin/python /usr/bin/python \
+    && /usr/bin/python -m venv /opt/venv
+COPY requirements.txt .
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
+    && /opt/venv/bin/pip uninstall --yes uv pip
+
+# Runtime : Python, dependances et application uniquement ; pas de shell.
+FROM gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0 AS runtime
+LABEL project="Python Insecure App" \
+      service="FastAPI" \
+      security.hardened="distroless-nonroot"
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:/usr/bin"
+WORKDIR /app
+COPY --from=builder --chown=65532:65532 /opt/venv /opt/venv
+COPY --chown=65532:65532 app ./app
+USER nonroot:nonroot
+EXPOSE 1337
+ENTRYPOINT ["/opt/venv/bin/python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "1337"]
