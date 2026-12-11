@@ -1,9 +1,0 @@
-# TP uniquement : image volontairement non durcie, ne pas deployer.
-FROM python:3.13
-WORKDIR /app
-RUN apt-get update && apt-get install -y curl wget netcat-openbsd vim
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-COPY app ./app
-EXPOSE 1337
-CMD ["python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337"]

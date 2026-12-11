@@ -23,7 +23,12 @@ jobs:
       - name: Build Docker image
         env:
           IMAGE_TAG: python-insecure-app:${{ github.sha }}
-        run: docker build -f Dockerfile.vulnerable -t "$IMAGE_TAG" .
+        run: docker build -f Dockerfile.hardened -t "$IMAGE_TAG" .
+
+      - name: Verify nonroot runtime and absence of tools
+        env:
+          IMAGE_TAG: python-insecure-app:${{ github.sha }}
+        run: python3 scripts/verify_container.py "$IMAGE_TAG"
 
       - name: Run Trivy Vulnerability Scanner (Image Mode)
         uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
