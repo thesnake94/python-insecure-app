@@ -1,0 +1,61 @@
+name: DevSecOps - Trivy Container Image Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  docker-build-and-scan:
+    name: Build & Scan Docker Image (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Build Docker image
+        env:
+          IMAGE_TAG: python-insecure-app:${{ github.sha }}
+        run: docker build -f Dockerfile.vulnerable -t "$IMAGE_TAG" .
+
+      - name: Run Trivy Vulnerability Scanner (Image Mode)
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
+        with:
+          version: v0.77.0
+          image-ref: python-insecure-app:${{ github.sha }}
+          scanners: vuln
+          format: json
+          output: trivy-image-results.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Display CVEs and generate SARIF
+        if: ${{ always() && hashFiles('trivy-image-results.json') != '' }}
+        run: |
+          trivy convert --format table trivy-image-results.json
+          trivy convert --format sarif --output trivy-image-results.sarif trivy-image-results.json
+
+      - name: Upload Trivy Image SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        if: ${{ always() && hashFiles('trivy-image-results.sarif') != '' }}
+        with:
+          sarif_file: trivy-image-results.sarif
+          category: trivy-container-image
+
+      - name: Upload Trivy Image Report Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && hashFiles('trivy-image-results.json') != '' }}
+        with:
+          name: trivy-image-results
+          path: |
+            trivy-image-results.json
+            trivy-image-results.sarif
+          retention-days: 14
