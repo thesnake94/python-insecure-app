@@ -1,0 +1,46 @@
+name: DevSecOps - Checkov IaC Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  checkov-iac:
+    name: Checkov IaC Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Run Checkov IaC Scan (Terraform & Dockerfile)
+        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12, Checkov 3.4.14
+        with:
+          directory: .
+          framework: terraform,dockerfile
+          # Les autres Dockerfiles sont des exemples historiques ; la CI construit Dockerfile.hardened.
+          skip_path: '(^|/)Dockerfile(?:$|\.(?!hardened$))'
+          output_format: cli,sarif
+          output_file_path: console,checkov-results.sarif
+          soft_fail: false
+
+      - name: Upload Checkov SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        if: ${{ always() && hashFiles('checkov-results.sarif') != '' }}
+        with:
+          sarif_file: checkov-results.sarif
+          category: checkov-iac
+
+      - name: Preserve Checkov report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && hashFiles('checkov-results.sarif') != '' }}
+        with:
+          name: checkov-results
+          path: checkov-results.sarif
+          retention-days: 30
