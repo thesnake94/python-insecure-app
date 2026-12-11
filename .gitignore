@@ -176,3 +176,9 @@ requirements/*.txt
 .trivy/
 .zap/
 openbao/
+
+# Terraform : caches et etats locaux, jamais versions.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+checkov-results.sarif

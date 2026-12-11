@@ -27,4 +27,5 @@ COPY --from=builder --chown=65532:65532 /opt/venv /opt/venv
 COPY --chown=65532:65532 app ./app
 USER nonroot:nonroot
 EXPOSE 1337
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 CMD ["/opt/venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:1337/openapi.json', timeout=2).close()"]
 ENTRYPOINT ["/opt/venv/bin/python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "1337"]
